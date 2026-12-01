@@ -1,0 +1,10 @@
+// Signing defaults. Put your own Apple team and bundle-ID prefix in Local.xcconfig
+// (copy Local.xcconfig.example); that file is git-ignored so it never gets committed.
+//
+// Bundle IDs become $(BUNDLE_ID_PREFIX).gugu and .gugu.widget,
+// and the shared App Group becomes group.$(BUNDLE_ID_PREFIX).gugu.
+
+BUNDLE_ID_PREFIX = com.example
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

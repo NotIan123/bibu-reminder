@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bibu 监督</string>
+    <string name="widget_description">盯着你今天的任务，拖得越久它越崩溃。</string>
+</resources>

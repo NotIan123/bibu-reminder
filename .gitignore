@@ -1,0 +1,29 @@
+# --- Personal / machine-specific ---
+ios/Config/Local.xcconfig
+android/local.properties
+*.keystore
+*.jks
+.env
+
+# --- Third-party sticker art: not ours to redistribute (see README) ---
+ios/Gugu/Stickers/
+android/app/src/main/assets/stickers/
+tools/*/
+!tools/*.py
+
+# --- Build output ---
+ios/build/
+xcuserdata/
+*.xcuserstate
+android/.gradle/
+android/build/
+android/app/build/
+android/.kotlin/
+*.apk
+*.aab
+*.log
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+*.iml
