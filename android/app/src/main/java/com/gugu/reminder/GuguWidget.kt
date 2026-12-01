@@ -84,8 +84,7 @@ class GuguWidget : GlanceAppWidget() {
             missedLastTime = s.focus?.missedLastTime(now.toLocalDate()) ?: false,
             seed = now.toLocalDate().toString() + s.mood.key,
         )
-        val sticker = Stickers.pick(context, s.mood, Stickers.daySeed(now.toLocalDate(), repo.stickerShuffle))
-            ?.let { Stickers.firstFrame(context, it, 260) }
+        val sticker = Avatar.bitmap(context, s.mood, Stickers.daySeed(now.toLocalDate(), repo.stickerShuffle), 260)
         return WidgetState(s, message, sticker, now)
     }
 

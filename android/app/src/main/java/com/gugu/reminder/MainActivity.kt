@@ -11,7 +11,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -176,10 +178,12 @@ private fun HeroCard(summary: DaySummary, nickname: String, now: LocalDateTime, 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth()) {
-            if (sticker != null) AnimatedSticker(sticker, Modifier.size(170.dp).align(Alignment.Center))
-            IconButton(onClick = onShuffle, modifier = Modifier.align(Alignment.TopEnd)
-                .background(Color.White.copy(alpha = 0.25f), CircleShape)) {
-                Icon(Icons.Default.Refresh, "换一张", tint = mood.foreground)
+            MoodPicture(mood, sticker, Modifier.size(170.dp).align(Alignment.Center))
+            if (sticker != null) { // shuffling only makes sense with a sticker pack
+                IconButton(onClick = onShuffle, modifier = Modifier.align(Alignment.TopEnd)
+                    .background(Color.White.copy(alpha = 0.25f), CircleShape)) {
+                    Icon(Icons.Default.Refresh, "换一张", tint = mood.foreground)
+                }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -188,6 +192,17 @@ private fun HeroCard(summary: DaySummary, nickname: String, now: LocalDateTime, 
         Spacer(Modifier.height(8.dp))
         Text("🔥 ${summary.streak} 天 · Bibu ${mood.label}", color = mood.foreground.copy(alpha = 0.85f),
             fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The animated sticker if there is one, otherwise Bibu drawn for this mood. */
+@Composable
+private fun MoodPicture(mood: Mood, stickerPath: String?, modifier: Modifier) {
+    if (stickerPath != null) {
+        AnimatedSticker(stickerPath, modifier)
+    } else {
+        val bitmap = remember(mood) { Mascot.render(mood, 480).asImageBitmap() }
+        Image(bitmap, contentDescription = "Bibu ${mood.label}", modifier = modifier)
     }
 }
 
@@ -311,9 +326,8 @@ private fun SettingsDialog(nickname: String, shuffle: Int, summary: DaySummary, 
                         val mood = Mood.entries[i]
                         Column(Modifier.background(mood.background, RoundedCornerShape(14.dp)).padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Stickers.pick(context, mood, Stickers.daySeed(day, shuffle))?.let {
-                                AnimatedSticker(it, Modifier.size(64.dp))
-                            }
+                            MoodPicture(mood, Stickers.pick(context, mood, Stickers.daySeed(day, shuffle)),
+                                Modifier.size(64.dp))
                             Text(mood.label, color = mood.foreground, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }

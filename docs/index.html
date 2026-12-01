@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bibu 监督</title>
+<meta name="description" content="会情感绑架你的每日提醒 app。Android 手机打开即可下载。">
+<style>
+  :root {
+    --bg: #fffaf0;
+    --ink: #2a2433;
+    --muted: #6b6474;
+    --card: #ffffff;
+    --line: #eee6d8;
+    --nudge: #f4c542;
+    --happy: #3dbe84;
+    --button: #2a2433;
+    --button-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1c1a21; --ink: #f3eff8; --muted: #a9a2b3; --card: #26232d; --line: #36323f;
+      --button: #f4c542; --button-ink: #2a2433;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1c1a21; --ink: #f3eff8; --muted: #a9a2b3; --card: #26232d; --line: #36323f;
+    --button: #f4c542; --button-ink: #2a2433;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.6 -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 40px 16px 56px; }
+  .hero { text-align: center; }
+  .hero img {
+    width: 210px; max-width: 60%; border-radius: 28px; border: 1px solid var(--line);
+    box-shadow: 0 10px 30px rgba(0,0,0,.08);
+  }
+  h1 { font-size: 34px; margin: 24px 0 6px; letter-spacing: .5px; }
+  .tagline { color: var(--muted); margin: 0 0 28px; }
+  .download {
+    display: block; text-align: center; text-decoration: none;
+    background: var(--button); color: var(--button-ink);
+    font-size: 20px; font-weight: 700; padding: 18px 20px; border-radius: 18px;
+  }
+  .download small { display: block; font-size: 14px; font-weight: 400; opacity: .75; margin-top: 2px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-top: 22px; }
+  .card h2 { font-size: 18px; margin: 0 0 10px; }
+  ol { margin: 0; padding-left: 22px; }
+  ol li { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .qr { display: none; text-align: center; }
+  .qr canvas, .qr img { width: 180px; height: 180px; background: #fff; padding: 10px; border-radius: 12px; }
+  @media (hover: hover) and (min-width: 700px) { .qr { display: block; } }
+  a { color: inherit; }
+  footer { margin-top: 28px; text-align: center; font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <img src="screenshot.png" alt="Bibu 监督的首页：一只鸽子正斜眼盯着你">
+    <h1>Bibu 监督</h1>
+    <p class="tagline">到点没做，Bibu 就开始阴阳怪气。拖得越久，它越崩溃。</p>
+  </section>
+
+  <a class="download" href="https://github.com/NotIan123/bibu-reminder/releases/latest/download/Bibu.apk">
+    下载 Android 版
+    <small>Bibu.apk · 约 21 MB · Android 9 及以上</small>
+  </a>
+
+  <div class="card">
+    <h2>三步装好</h2>
+    <ol>
+      <li>用 Android 手机打开这个页面，点上面的按钮。</li>
+      <li>下载完点开 <b>Bibu.apk</b>。手机问能不能"安装未知应用"，选<b>允许</b>。</li>
+      <li>打开 Bibu 监督，允许通知。然后长按桌面 → 小组件 → 找到"Bibu 监督"拖出来。</li>
+    </ol>
+  </div>
+
+  <div class="card qr" id="qr">
+    <h2>在电脑上看到这页？</h2>
+    <p class="muted">用 Android 手机扫码打开。</p>
+    <div id="qrcode"></div>
+  </div>
+
+  <div class="card">
+    <h2>常见问题</h2>
+    <p><b>提醒没响？</b>小米、华为、OPPO、vivo 等手机会为了省电关掉后台应用。到"设置 → 应用 → Bibu 监督"，把电池设成"无限制"，并允许自启动。</p>
+    <p><b>iPhone 能用吗？</b>暂时不行。iPhone 只能从 App Store 装应用。</p>
+    <p class="muted">以后有新版本，再从这里下载安装一次就行，任务和连续天数都会保留。</p>
+  </div>
+
+  <footer>
+    <a href="https://github.com/NotIan123/bibu-reminder">源代码</a>
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+  // QR code back to this page, for people who open it on a computer.
+  try {
+    var qr = qrcode(0, 'M');
+    qr.addData(location.href.split('#')[0]);
+    qr.make();
+    document.getElementById('qrcode').innerHTML = qr.createImgTag(6, 0);
+  } catch (e) {
+    document.getElementById('qr').style.display = 'none';
+  }
+</script>
+</body>
+</html>

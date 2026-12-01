@@ -2,6 +2,18 @@
 
 一个会"情感绑架"你的每日提醒 app，有 iOS 和 Android 两个版本。你设定每天要做的事，到点没做，Bibu 就开始阴阳怪气；拖得越久，它越崩溃。
 
+## 📱 Android 直接下载
+
+**用 Android 手机打开 → [notian123.github.io/bibu-reminder](https://notian123.github.io/bibu-reminder/) → 点"下载"。**
+
+或者直接下载安装包：[Bibu.apk](https://github.com/NotIan123/bibu-reminder/releases/latest/download/Bibu.apk)（Android 9 及以上）。手机问能不能"安装未知应用"时选允许。
+
+iPhone 暂时只能自己用 Xcode 编译安装（见下文）。
+
+<img src="docs/screenshot.png" width="260" alt="Bibu 监督首页">
+
+---
+
 - **任务自己设**：名字、emoji、提醒时间、每周哪几天。每个任务单独算连续天数。
 - **六种心情**：满意 → 等着 → 盯着你（到点）→ 担心（过 1 小时）→ 慌了（过 3 小时或晚上 10 点后）→ 崩溃（23 点后）。
 - **逐级提醒**：到点、1 小时后、3 小时后、23:00 各一次，做完就不再提醒。

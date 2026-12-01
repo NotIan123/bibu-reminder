@@ -1,6 +1,7 @@
 # --- Personal / machine-specific ---
 ios/Config/Local.xcconfig
 android/local.properties
+android/keystore.properties
 *.keystore
 *.jks
 .env

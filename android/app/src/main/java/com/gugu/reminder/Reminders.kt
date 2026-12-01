@@ -101,7 +101,7 @@ object Reminders {
         val streak = task.streak(today)
         val seed = if (test) System.nanoTime().toString() else "${task.id}$today${mood.key}"
         val text = GuiltCopy.line(mood, task, streak, repo.nickname, seed = seed)
-        val sticker = Stickers.pick(context, mood, seed)?.let { Stickers.firstFrame(context, it, 512) }
+        val sticker: android.graphics.Bitmap? = Avatar.bitmap(context, mood, seed, 512)
 
         val open = PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
