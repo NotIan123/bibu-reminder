@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Sort downloaded stickers into Gugu's six moods by keywords in their GIPHY titles,
+"""Sort downloaded stickers into the app's moods by keywords in their GIPHY titles,
 then copy the matched ones into both apps (iOS and Android) with a stickers.json index.
 
-    python3 classify_moods.py bichimao
+    python3 classify_moods.py <creator>
 """
 import json
 import pathlib
@@ -41,11 +41,20 @@ APP_DIRS = [REPO / "ios/Gugu/Stickers", REPO / "android/app/src/main/assets/stic
 def main(src: str):
     src_dir = pathlib.Path(src)
     manifest = json.loads((src_dir / "manifest.json").read_text())
+    # Hand-picked moods from label_server.py win over the keyword rules; "skip" drops a sticker.
+    manual_path = src_dir / "manual_moods.json"
+    manual = json.loads(manual_path.read_text()) if manual_path.exists() else {}
     index = {mood: [] for mood, _ in MOODS}
     for it in manifest:
-        mood = mood_for(it["title"])
-        if mood:
+        mood = manual.get(it["file"]) or mood_for(it["title"])
+        if mood and mood != "skip":
             index[mood].append(it["file"])
+    # Extra picks for moods without keywords (e.g. "bailed"): a sticker can be in two moods.
+    in_apps = {f for files in index.values() for f in files}
+    for pick_path in sorted(src_dir.glob("pick_*.json")):
+        extra_mood = pick_path.stem[len("pick_"):]
+        picks = json.loads(pick_path.read_text())
+        index[extra_mood] = [it["file"] for it in manifest if picks.get(it["file"]) == "yes" and it["file"] in in_apps]
     for dest_dir in APP_DIRS:  # both apps get the same set
         shutil.rmtree(dest_dir, ignore_errors=True)
         dest_dir.mkdir(parents=True)
@@ -53,8 +62,9 @@ def main(src: str):
             for f in files:
                 shutil.copy2(src_dir / f, dest_dir / f)
         (dest_dir / "stickers.json").write_text(json.dumps(index, indent=1))
-    total = sum(len(v) for v in index.values())
-    size = sum((src_dir / f).stat().st_size for v in index.values() for f in v)
+    unique = {f for v in index.values() for f in v}  # a sticker can sit in two moods
+    total = len(unique)
+    size = sum((src_dir / f).stat().st_size for f in unique)
     print(f"{total} of {len(manifest)} stickers matched, {size / 1_048_576:.1f} MB, copied into both apps")
     for mood, files in index.items():
         print(f"  {mood:9s}{len(files)}")

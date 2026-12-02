@@ -32,37 +32,60 @@ struct HabitTask: Codable, Identifiable, Hashable {
         if completions.contains(key) { completions.remove(key) } else { completions.insert(key) }
     }
 
-    /// Consecutive scheduled days completed. An unfinished *today* doesn't break the
-    /// streak until midnight — that's exactly the window the guilt trip lives in.
+    /// Up to this many missed scheduled days in a row are forgiven once the task is
+    /// done again; one more and the streak is really gone.
+    static let graceMisses = 2
+
+    /// Consecutive scheduled days completed. Runs of up to `graceMisses` missed days
+    /// are bridged (they don't count, but don't break it either). An unfinished
+    /// *today* never counts as a miss until midnight.
     func streak(asOf now: Date = Date(), calendar: Calendar = .current) -> Int {
-        var count = 0
-        var day = calendar.startOfDay(for: now)
-        if isScheduled(on: day, calendar: calendar) && !isDone(on: day, calendar: calendar) {
-            day = calendar.date(byAdding: .day, value: -1, to: day)!
-        }
+        let today = calendar.startOfDay(for: now)
+        let pendingToday = isScheduled(on: today, calendar: calendar) && !isDone(on: today, calendar: calendar)
+        let start = pendingToday ? calendar.date(byAdding: .day, value: -1, to: today)! : today
+        return countBack(from: start, calendar: calendar)
+    }
+
+    /// Where the user stands after skipping: how many scheduled days in a row they've
+    /// missed right before today, and what streak is riding on it.
+    func streakStatus(asOf now: Date = Date(), calendar: Calendar = .current) -> StreakStatus {
         let earliest = calendar.startOfDay(for: createdAt)
+        var day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now))!
+        var misses = 0
         var steps = 0
         while day >= earliest && steps < 3660 {
             steps += 1
             if isScheduled(on: day, calendar: calendar) {
-                guard isDone(on: day, calendar: calendar) else { break }
-                count += 1
+                if isDone(on: day, calendar: calendar) { break }
+                misses += 1
+            }
+            day = calendar.date(byAdding: .day, value: -1, to: day)!
+        }
+        // `day` now sits on the last completed day before the misses (if any).
+        let lost = misses > Self.graceMisses ? countBack(from: day, calendar: calendar) : 0
+        return StreakStatus(streak: streak(asOf: now, calendar: calendar), missesInARow: misses, lost: lost)
+    }
+
+    private func countBack(from start: Date, calendar: Calendar) -> Int {
+        let earliest = calendar.startOfDay(for: createdAt)
+        var day = start
+        var count = 0
+        var missRun = 0
+        var steps = 0
+        while day >= earliest && steps < 3660 {
+            steps += 1
+            if isScheduled(on: day, calendar: calendar) {
+                if isDone(on: day, calendar: calendar) {
+                    count += 1
+                    missRun = 0
+                } else {
+                    missRun += 1
+                    if missRun > Self.graceMisses { break }
+                }
             }
             day = calendar.date(byAdding: .day, value: -1, to: day)!
         }
         return count
-    }
-
-    /// True when the most recent scheduled day before today was skipped.
-    func missedLastTime(asOf now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        let earliest = calendar.startOfDay(for: createdAt)
-        var day = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now))!
-        for _ in 0..<7 {
-            guard day >= earliest else { return false }
-            if isScheduled(on: day, calendar: calendar) { return !isDone(on: day, calendar: calendar) }
-            day = calendar.date(byAdding: .day, value: -1, to: day)!
-        }
-        return false
     }
 
     var timeText: String { String(format: "%02d:%02d", hour, minute) }
@@ -74,6 +97,21 @@ struct HabitTask: Codable, Identifiable, Hashable {
         let names = ["日", "一", "二", "三", "四", "五", "六"]
         return "周" + weekdays.sorted().map { names[$0 - 1] }.joined(separator: "")
     }
+}
+
+struct StreakStatus {
+    /// The streak still standing (bridged across up to `graceMisses` missed days).
+    let streak: Int
+    /// Scheduled days missed in a row right before today.
+    let missesInARow: Int
+    /// The streak that was lost, once the misses went past the grace days.
+    let lost: Int
+
+    var hasMissed: Bool { missesInARow > 0 }
+    var isBroken: Bool { missesInARow > HabitTask.graceMisses }
+    var isLastChance: Bool { missesInARow == HabitTask.graceMisses }
+    /// Days left to do it before the streak is gone, counting today.
+    var daysLeft: Int { max(0, HabitTask.graceMisses + 1 - missesInARow) }
 }
 
 enum DayKey {

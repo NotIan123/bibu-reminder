@@ -43,9 +43,26 @@ object GuiltCopy {
             "{name}，Bibu 对你很失望。",
         ),
     )
-    private val missed = listOf(
-        "昨天的{task}没做。Bibu 没说什么，Bibu 只是记住了。",
-        "上次你鸽了，这次呢？",
+    // The "bailed" mood: up to 2 missed days can still be made up; the 3rd breaks the streak.
+    private val canRepair = listOf(
+        "昨天你鸽了。{streak}天还在，今天做了就续上。",
+        "Bibu 等了你一整天。今天还来得及。",
+        "鸽一天还不算，鸽满三天才算。",
+        "{task}还在等你回来。",
+        "还剩{left}天可以补救，Bibu 帮你数着。",
+    )
+    private val lastChance = listOf(
+        "最后一天了。今天不做，{streak}天就真的没了。",
+        "Bibu 已经替你求了两天情。",
+        "{name}，今天是最后的机会。",
+        "再鸽一天，{streak}天就清零。",
+    )
+    private val broken = listOf(
+        "{lost}天，就这样没了。",
+        "没关系，Bibu 已经不期待了。",
+        "连续记录 Bibu 先收起来了。今天可以从头来。",
+        "鸽子都不会鸽这么久。",
+        "{name}，Bibu 还在。你呢？",
     )
     private val nothingToday = listOf(
         "今天没有安排。Bibu 放假，你也放假。",
@@ -59,15 +76,21 @@ object GuiltCopy {
     )
 
     fun line(mood: Mood, task: HabitTask?, streak: Int, nickname: String,
-             missedLastTime: Boolean = false, seed: String): String {
+             status: StreakStatus? = null, seed: String): String {
         var pool = when {
             task == null && mood == Mood.CHILL -> nothingToday
-            mood == Mood.CHILL && missedLastTime -> missed
+            mood == Mood.BAILED && status != null -> when {
+                status.isBroken -> broken
+                status.isLastChance -> lastChance
+                else -> canRepair
+            }
             else -> lines[mood].orEmpty()
         }
+        val lost = status?.lost ?: 0
         val usable = pool.filter { l ->
             !(l.contains("{name}") && nickname.isEmpty()) &&
                 !(l.contains("{streak}") && streak < 2) &&
+                !(l.contains("{lost}") && lost < 2) &&
                 !(l.contains("{task}") && task == null)
         }
         if (usable.isNotEmpty()) pool = usable
@@ -77,6 +100,8 @@ object GuiltCopy {
             .replace("{streak}", streak.toString())
             .replace("{name}", nickname)
             .replace("{time}", task?.timeText ?: "")
+            .replace("{lost}", lost.toString())
+            .replace("{left}", (status?.daysLeft ?: 0).toString())
     }
 
     /** FNV-1a, so the same seed picks the same line on every launch. */

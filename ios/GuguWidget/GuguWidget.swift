@@ -21,7 +21,7 @@ struct GuguEntry: TimelineEntry {
         let s = summary
         return GuiltCopy.line(
             mood: s.mood, task: s.focus ?? s.today.first, streak: s.streak, nickname: nickname,
-            missedLastTime: s.focus?.missedLastTime(asOf: date) ?? false,
+            status: s.focus?.streakStatus(asOf: date),
             seed: DayKey.make(date) + "\(s.mood.rawValue)")
     }
 }

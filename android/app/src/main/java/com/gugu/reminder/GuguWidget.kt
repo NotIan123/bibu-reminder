@@ -81,7 +81,7 @@ class GuguWidget : GlanceAppWidget() {
         val s = DaySummary.make(repo.load(), now)
         val message = GuiltCopy.line(
             s.mood, s.focus ?: s.today.firstOrNull(), s.streak, repo.nickname,
-            missedLastTime = s.focus?.missedLastTime(now.toLocalDate()) ?: false,
+            status = s.focus?.streakStatus(now.toLocalDate()),
             seed = now.toLocalDate().toString() + s.mood.key,
         )
         val sticker = Avatar.bitmap(context, s.mood, Stickers.daySeed(now.toLocalDate(), repo.stickerShuffle), 260)

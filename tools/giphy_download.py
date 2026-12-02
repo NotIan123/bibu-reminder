@@ -3,8 +3,8 @@
 
 Key is read from $GIPHY_API_KEY or ~/.config/giphy/key (never pass it on the command line).
 
-    python3 giphy_download.py bichimao --list      # count + estimated size, downloads nothing
-    python3 giphy_download.py bichimao             # download into ./bichimao/
+    python3 giphy_download.py <creator> --list      # count + estimated size, downloads nothing
+    python3 giphy_download.py <creator>             # download into ./<creator>/
 """
 import argparse
 import json

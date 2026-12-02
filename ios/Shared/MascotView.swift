@@ -18,17 +18,21 @@ struct MascotView: View {
 
     var body: some View {
         ZStack {
-            effectsBehind
-            feet
-            wings
-            Ellipse().fill(bodyColor).frame(width: s * 0.74, height: s * 0.74).at(0.5, 0.53, s)
-            tuft
-            collar
-            Ellipse().fill(belly).frame(width: s * 0.46, height: s * 0.3).at(0.5, 0.75, s)
-            if mood == .happy || mood == .chill { cheeks }
-            eyes
-            beakView
-            effectsFront
+            if mood == .bailed {
+                backTurned
+            } else {
+                effectsBehind
+                feet
+                wings
+                Ellipse().fill(bodyColor).frame(width: s * 0.74, height: s * 0.74).at(0.5, 0.53, s)
+                tuft
+                collar
+                Ellipse().fill(belly).frame(width: s * 0.46, height: s * 0.3).at(0.5, 0.75, s)
+                if mood == .happy || mood == .chill { cheeks }
+                eyes
+                beakView
+                effectsFront
+            }
         }
         .frame(width: s, height: s)
         .offset(y: animated && phase ? -s * bobAmount : 0)
@@ -41,6 +45,35 @@ struct MascotView: View {
         }
         .id(mood) // restart the animation when the mood changes
         .accessibilityLabel("Bibu 现在\(mood.label)")
+    }
+
+    /// "鸽了": Bibu has turned its back on you, under its own grey rain cloud.
+    private var backTurned: some View {
+        let back = Color(hex: 0xA9AEBF)
+        let darker = Color(hex: 0x8C91A5)
+        return ZStack {
+            feet
+            // Tail feathers poking out at the bottom.
+            BeakShape().fill(darker).frame(width: s * 0.2, height: s * 0.16)
+                .rotationEffect(.degrees(180)).at(0.5, 0.86, s)
+            Ellipse().fill(back).frame(width: s * 0.74, height: s * 0.74).at(0.5, 0.53, s)
+            // Folded wings seen from behind.
+            Ellipse().fill(darker).frame(width: s * 0.24, height: s * 0.36)
+                .rotationEffect(.degrees(12)).at(0.36, 0.64, s)
+            Ellipse().fill(darker).frame(width: s * 0.24, height: s * 0.36)
+                .rotationEffect(.degrees(-12)).at(0.64, 0.64, s)
+            Capsule().fill(back).frame(width: s * 0.05, height: s * 0.12)
+                .rotationEffect(.degrees(-15)).at(0.48, 0.17, s)
+            // A sliver of neck sheen, the only colour left.
+            Capsule()
+                .fill(LinearGradient(colors: [Color(hex: 0x3FB8A4), Color(hex: 0x8D6BD1)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: s * 0.4, height: s * 0.05).opacity(0.45).at(0.5, 0.33, s)
+            Image(systemName: "cloud.rain.fill")
+                .font(.system(size: s * 0.24))
+                .foregroundStyle(Color(hex: 0xB4B8C8), Color(hex: 0x8FD3FF))
+                .at(0.72, 0.1, s)
+        }
     }
 
     private var bobAmount: CGFloat {
@@ -115,6 +148,8 @@ struct MascotView: View {
         case .happy:
             HappyEye().stroke(ink, style: StrokeStyle(lineWidth: s * 0.025, lineCap: .round))
                 .frame(width: w, height: w * 0.55)
+        case .bailed:
+            EmptyView() // drawn from behind; no face (see backTurned)
         case .chill:
             ZStack {
                 Circle().fill(.white).frame(width: w)

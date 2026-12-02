@@ -37,7 +37,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("六种状态") {
+                Section("七种状态") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
                         ForEach(Mood.allCases) { mood in
                             VStack(spacing: 4) {

@@ -39,7 +39,32 @@ object Mascot {
             c.drawOval(RectF((cx - w / 2) * s, (cy - h / 2) * s, (cx + w / 2) * s, (cy + h / 2) * s), p)
         fun circle(cx: Float, cy: Float, d: Float, p: Paint) = c.drawCircle(cx * s, cy * s, d / 2 * s, p)
 
+        /** "鸽了": Bibu has turned its back on you, under its own grey rain cloud. */
+        fun backTurned() {
+            val back = fill(0xFFA9AEBF)
+            val darker = fill(0xFF8C91A5)
+            oval(0.44f, 0.905f, 0.1f, 0.05f, beak); oval(0.56f, 0.905f, 0.1f, 0.05f, beak) // feet
+            c.drawPath(Path().apply { // tail feathers poking out at the bottom
+                moveTo(0.4f * s, 0.8f * s); lineTo(0.6f * s, 0.8f * s); lineTo(0.5f * s, 0.95f * s); close()
+            }, darker)
+            oval(0.5f, 0.53f, 0.74f, 0.74f, back)
+            for ((x, deg) in listOf(0.36f to 12f, 0.64f to -12f)) { // folded wings seen from behind
+                c.save(); c.rotate(deg, x * s, 0.64f * s); oval(x, 0.64f, 0.24f, 0.36f, darker); c.restore()
+            }
+            c.save(); c.rotate(-15f, 0.48f * s, 0.17f * s); oval(0.48f, 0.17f, 0.05f, 0.12f, back); c.restore()
+            val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply { // a sliver of neck colour, the only colour left
+                shader = LinearGradient(0.3f * s, 0f, 0.7f * s, 0f, 0xFF3FB8A4.toInt(), 0xFF8D6BD1.toInt(), Shader.TileMode.CLAMP)
+                alpha = 115
+            }
+            c.drawRoundRect(RectF(0.3f * s, 0.305f * s, 0.7f * s, 0.355f * s), 0.025f * s, 0.025f * s, sheen)
+            val cloud = fill(0xFFB4B8C8)
+            circle(0.66f, 0.11f, 0.11f, cloud); circle(0.74f, 0.08f, 0.14f, cloud); circle(0.82f, 0.11f, 0.1f, cloud)
+            c.drawRoundRect(RectF(0.62f * s, 0.1f * s, 0.86f * s, 0.16f * s), 0.03f * s, 0.03f * s, cloud)
+            for (x in listOf(0.67f, 0.74f, 0.81f)) drop(x, 0.24f, 0.025f, 0.05f)
+        }
+
         fun draw() {
+            if (mood == Mood.BAILED) return backTurned()
             if (mood == Mood.HAPPY) sparkles()
             oval(0.44f, 0.905f, 0.1f, 0.05f, beak); oval(0.56f, 0.905f, 0.1f, 0.05f, beak) // feet
             wings()
@@ -86,6 +111,7 @@ object Mascot {
             val cy = 0.38f
             val w = 0.13f
             when (mood) {
+                Mood.BAILED -> Unit // drawn from behind; no face (see backTurned)
                 Mood.HAPPY -> c.drawArc(RectF((cx - w / 2) * s, (cy - w * 0.3f) * s, (cx + w / 2) * s, (cy + w * 0.7f) * s),
                     200f, 140f, false, inkStroke)
                 Mood.CHILL -> {

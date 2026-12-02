@@ -16,7 +16,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 @main
 struct GuguApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var store = TaskStore()
+    @State private var store: TaskStore
+
+    init() {
+        #if DEBUG
+        DemoData.installIfRequested()
+        #endif
+        _store = State(initialValue: TaskStore())
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

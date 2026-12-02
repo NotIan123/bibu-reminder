@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// How Gugu the pigeon feels, from proud to falling apart.
+/// How Bibu feels, from proud to falling apart.
 enum Mood: Int, Comparable, CaseIterable, Identifiable {
-    case happy, chill, nudge, worried, panic, meltdown
+    // Order matters: a later case is "more upset" when picking which task to talk about.
+    case happy, chill, bailed, nudge, worried, panic, meltdown
 
     var id: Int { rawValue }
 
@@ -11,6 +12,7 @@ enum Mood: Int, Comparable, CaseIterable, Identifiable {
         switch self {
         case .happy: "happy"
         case .chill: "chill"
+        case .bailed: "bailed"
         case .nudge: "nudge"
         case .worried: "worried"
         case .panic: "panic"
@@ -23,6 +25,7 @@ enum Mood: Int, Comparable, CaseIterable, Identifiable {
         switch self {
         case .happy: "满意"
         case .chill: "等着"
+        case .bailed: "鸽了"
         case .nudge: "盯着你"
         case .worried: "担心"
         case .panic: "慌了"
@@ -34,6 +37,7 @@ enum Mood: Int, Comparable, CaseIterable, Identifiable {
         switch self {
         case .happy: Color(hex: 0x3DBE84)
         case .chill: Color(hex: 0x4FA3E3)
+        case .bailed: Color(hex: 0x6E6A78)
         case .nudge: Color(hex: 0xF4C542)
         case .worried: Color(hex: 0xF2903F)
         case .panic: Color(hex: 0xE5534B)
@@ -49,6 +53,8 @@ extension HabitTask {
     func mood(at now: Date, calendar: Calendar = .current) -> Mood? {
         guard isScheduled(on: now, calendar: calendar) else { return nil }
         if isDone(on: now, calendar: calendar) { return .happy }
+        // Skipped last time: stay "bailed" all day until it's done (the reminders still escalate).
+        if streakStatus(asOf: now, calendar: calendar).hasMissed { return .bailed }
         let late = now.timeIntervalSince(dueDate(on: now, calendar: calendar)) / 60
         guard late >= 0 else { return .chill }
         let hour = calendar.component(.hour, from: now)

@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var editing: HabitTask?
     @State private var creating = false
     @State private var showingSettings = false
+    @State private var streakTarget: StreakTarget?
 
     private let ticker = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -18,7 +19,12 @@ struct ContentView: View {
                 Section {
                     HeroCard(summary: summary, nickname: store.nickname, now: now,
                              useStickers: store.useStickers, shuffle: store.stickerShuffle,
-                             onShuffle: store.shuffleSticker)
+                             onShuffle: store.shuffleSticker,
+                             onOpenStreak: {
+                                 if let id = (summary.focus ?? summary.today.first ?? store.tasks.first)?.id {
+                                     streakTarget = StreakTarget(id: id)
+                                 }
+                             })
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
@@ -28,7 +34,8 @@ struct ContentView: View {
                         Text("今天没有安排").foregroundStyle(.secondary)
                     }
                     ForEach(summary.today) { task in
-                        TaskRow(task: task, now: now, isToday: true) { store.toggle(task) }
+                        TaskRow(task: task, now: now, isToday: true, onToggle: { store.toggle(task) },
+                                onStreak: { streakTarget = StreakTarget(id: task.id) })
                             .contentShape(Rectangle())
                             .onTapGesture { editing = task }
                     }
@@ -38,7 +45,8 @@ struct ContentView: View {
                 if !otherDays.isEmpty {
                     Section("其他日子") {
                         ForEach(otherDays) { task in
-                            TaskRow(task: task, now: now, isToday: false) {}
+                            TaskRow(task: task, now: now, isToday: false, onToggle: {},
+                                    onStreak: { streakTarget = StreakTarget(id: task.id) })
                                 .contentShape(Rectangle())
                                 .onTapGesture { editing = task }
                         }
@@ -54,6 +62,9 @@ struct ContentView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { creating = true } label: { Image(systemName: "plus") }
                 }
+            }
+            .sheet(item: $streakTarget) { target in
+                StreakView(taskID: target.id)
             }
             .sheet(item: $editing) { task in
                 TaskEditView(task: task, isNew: false)
@@ -75,12 +86,13 @@ private struct HeroCard: View {
     let useStickers: Bool
     let shuffle: Int
     let onShuffle: () -> Void
+    let onOpenStreak: () -> Void
 
     var body: some View {
         let mood = summary.mood
         let message = GuiltCopy.line(
             mood: mood, task: summary.focus ?? summary.today.first, streak: summary.streak,
-            nickname: nickname, missedLastTime: summary.focus?.missedLastTime(asOf: now) ?? false,
+            nickname: nickname, status: summary.focus?.streakStatus(asOf: now),
             seed: DayKey.make(now) + "\(mood.rawValue)")
 
         VStack(spacing: 10) {
@@ -104,13 +116,19 @@ private struct HeroCard: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 20)
-            HStack(spacing: 14) {
-                Label("\(summary.streak) 天", systemImage: "flame.fill")
-                Text("·")
-                Text("Bibu \(mood.label)")
+            Button(action: onOpenStreak) {
+                HStack(spacing: 8) {
+                    Label("\(summary.streak) 天", systemImage: "flame.fill")
+                    Text("·").opacity(0.6)
+                    Text("Bibu \(mood.label)")
+                    Image(systemName: "chevron.right").font(.caption2.weight(.bold)).opacity(0.7)
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(.white.opacity(0.22), in: .capsule)
             }
-            .font(.subheadline.weight(.semibold))
-            .opacity(0.85)
+            .buttonStyle(.plain)
+            .accessibilityHint("打开连续记录日历")
             .padding(.bottom, 18)
         }
         .foregroundStyle(mood.foreground)
@@ -125,6 +143,7 @@ private struct TaskRow: View {
     let now: Date
     let isToday: Bool
     let onToggle: () -> Void
+    let onStreak: () -> Void
 
     var body: some View {
         let done = task.isDone(on: now)
@@ -146,9 +165,15 @@ private struct TaskRow: View {
                 .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Label("\(task.streak(asOf: now))", systemImage: "flame.fill")
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.orange)
+            Button(action: onStreak) {
+                Label("\(task.streak(asOf: now))", systemImage: "flame.fill")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Color.orange.opacity(0.12), in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("打开连续记录日历")
             if isToday {
                 Button(action: onToggle) {
                     Image(systemName: done ? "checkmark.circle.fill" : "circle")
@@ -166,3 +191,6 @@ private struct TaskRow: View {
 #Preview {
     ContentView().environment(TaskStore())
 }
+
+/// Which task's streak calendar is open.
+struct StreakTarget: Identifiable { let id: UUID }

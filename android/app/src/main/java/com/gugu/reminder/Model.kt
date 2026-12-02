@@ -31,31 +31,46 @@ data class HabitTask(
         return copy(completions = if (key in completions) completions - key else completions + key)
     }
 
-    /** Consecutive scheduled days done. An unfinished today doesn't break it until midnight. */
+    /**
+     * Consecutive scheduled days done. Runs of up to [GRACE_MISSES] missed days are bridged
+     * (they don't count, but don't break it either). An unfinished today never counts as a miss.
+     */
     fun streak(today: LocalDate = LocalDate.now()): Int {
-        var day = today
-        if (isScheduled(day) && !isDone(day)) day = day.minusDays(1)
-        var count = 0
+        val start = if (isScheduled(today) && !isDone(today)) today.minusDays(1) else today
+        return countBack(start)
+    }
+
+    /** How many scheduled days in a row were missed right before today, and what's riding on it. */
+    fun streakStatus(today: LocalDate = LocalDate.now()): StreakStatus {
+        var day = today.minusDays(1)
+        var misses = 0
         var steps = 0
         while (!day.isBefore(createdAt) && steps < 3660) {
             steps++
             if (isScheduled(day)) {
-                if (!isDone(day)) break
-                count++
+                if (isDone(day)) break
+                misses++
+            }
+            day = day.minusDays(1)
+        }
+        // `day` now sits on the last completed day before the misses (if any).
+        val lost = if (misses > GRACE_MISSES) countBack(day) else 0
+        return StreakStatus(streak(today), misses, lost)
+    }
+
+    private fun countBack(start: LocalDate): Int {
+        var day = start
+        var count = 0
+        var missRun = 0
+        var steps = 0
+        while (!day.isBefore(createdAt) && steps < 3660) {
+            steps++
+            if (isScheduled(day)) {
+                if (isDone(day)) { count++; missRun = 0 } else if (++missRun > GRACE_MISSES) break
             }
             day = day.minusDays(1)
         }
         return count
-    }
-
-    fun missedLastTime(today: LocalDate = LocalDate.now()): Boolean {
-        var day = today.minusDays(1)
-        repeat(7) {
-            if (day.isBefore(createdAt)) return false
-            if (isScheduled(day)) return !isDone(day)
-            day = day.minusDays(1)
-        }
-        return false
     }
 
     val weekdayText: String
@@ -71,6 +86,8 @@ data class HabitTask(
         val day = now.toLocalDate()
         if (!isScheduled(day)) return null
         if (isDone(day)) return Mood.HAPPY
+        // Skipped last time: stay "bailed" all day until it's done (the reminders still escalate).
+        if (streakStatus(day).hasMissed) return Mood.BAILED
         val late = ChronoUnit.MINUTES.between(due(day), now)
         if (late < 0) return Mood.CHILL
         return when {
@@ -90,6 +107,8 @@ data class HabitTask(
     }
 
     companion object {
+        /** Up to this many missed scheduled days in a row can still be made up. */
+        const val GRACE_MISSES = 2
         val ALL_DAYS = (1..7).toSet()
         val DAY_NAMES = listOf("一", "二", "三", "四", "五", "六", "日")
 
@@ -106,13 +125,30 @@ data class HabitTask(
     }
 }
 
+/** Declaration order matters: a later mood is "more upset" when picking which task to talk about. */
 enum class Mood(val key: String, val label: String, val background: Color, val foreground: Color) {
     HAPPY("happy", "满意", Color(0xFF3DBE84), Color.White),
     CHILL("chill", "等着", Color(0xFF4FA3E3), Color.White),
+    BAILED("bailed", "鸽了", Color(0xFF6E6A78), Color.White),
     NUDGE("nudge", "盯着你", Color(0xFFF4C542), Color(0xFF3B2F05)),
     WORRIED("worried", "担心", Color(0xFFF2903F), Color.White),
     PANIC("panic", "慌了", Color(0xFFE5534B), Color.White),
     MELTDOWN("meltdown", "崩溃", Color(0xFF7A4BD3), Color.White),
+}
+
+data class StreakStatus(
+    /** The streak still standing (bridged across up to GRACE_MISSES missed days). */
+    val streak: Int,
+    /** Scheduled days missed in a row right before today. */
+    val missesInARow: Int,
+    /** The streak that was lost, once the misses went past the grace days. */
+    val lost: Int,
+) {
+    val hasMissed get() = missesInARow > 0
+    val isBroken get() = missesInARow > HabitTask.GRACE_MISSES
+    val isLastChance get() = missesInARow == HabitTask.GRACE_MISSES
+    /** Days left to do it before the streak is gone, counting today. */
+    val daysLeft get() = maxOf(0, HabitTask.GRACE_MISSES + 1 - missesInARow)
 }
 
 /** What the home screen should show right now. */

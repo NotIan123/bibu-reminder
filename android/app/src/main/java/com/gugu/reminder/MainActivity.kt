@@ -13,6 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -52,7 +55,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(clear, clear),
             navigationBarStyle = SystemBarStyle.light(clear, clear))
         Reminders.ensureChannel(this)
-        setContent { MaterialTheme { GuguApp() } }
+        DemoData.installIfRequested(this, intent)
+        // Same accent as iOS (system blue) instead of Material's default purple.
+        setContent { MaterialTheme(colorScheme = IosLikeColors) { GuguApp() } }
     }
 }
 
@@ -69,6 +74,7 @@ private fun GuguApp() {
     var editing by remember { mutableStateOf<HabitTask?>(null) }
     var isNew by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var streakTaskId by remember { mutableStateOf<String?>(null) }
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -96,6 +102,7 @@ private fun GuguApp() {
     Scaffold(
         topBar = {
             LargeTopAppBar(
+                colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = PageGrey, scrolledContainerColor = PageGrey),
                 title = { Text("Bibu 监督", fontWeight = FontWeight.Black) },
                 navigationIcon = {
                     IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "设置") }
@@ -115,11 +122,13 @@ private fun GuguApp() {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                HeroCard(summary, nickname, now, shuffle) {
-                    repo.stickerShuffle = shuffle + 1
-                    shuffle = repo.stickerShuffle
-                    scope.launch { GuguWidget.refresh(context) }
-                }
+                HeroCard(summary, nickname, now, shuffle,
+                    onShuffle = {
+                        repo.stickerShuffle = shuffle + 1
+                        shuffle = repo.stickerShuffle
+                        scope.launch { GuguWidget.refresh(context) }
+                    },
+                    onOpenStreak = { streakTaskId = (summary.focus ?: summary.today.firstOrNull() ?: tasks.firstOrNull())?.id })
             }
             item {
                 Text("今天 · ${summary.doneCount}/${summary.today.size}",
@@ -130,7 +139,8 @@ private fun GuguApp() {
             items(summary.today, key = { it.id }) { task ->
                 TaskRow(task, now, isToday = true,
                     onToggle = { commit { repo.toggle(task.id) } },
-                    onClick = { isNew = false; editing = task })
+                    onClick = { isNew = false; editing = task },
+                    onStreak = { streakTaskId = task.id })
             }
             if (otherDays.isNotEmpty()) {
                 item {
@@ -138,7 +148,8 @@ private fun GuguApp() {
                         modifier = Modifier.padding(top = 8.dp, start = 4.dp))
                 }
                 items(otherDays, key = { it.id }) { task ->
-                    TaskRow(task, now, isToday = false, onToggle = {}, onClick = { isNew = false; editing = task })
+                    TaskRow(task, now, isToday = false, onToggle = {}, onClick = { isNew = false; editing = task },
+                        onStreak = { streakTaskId = task.id })
                 }
             }
         }
@@ -149,6 +160,9 @@ private fun GuguApp() {
             onSave = { commit { repo.upsert(it) }; editing = null },
             onDelete = { commit { repo.delete(task.id) }; editing = null },
             onDismiss = { editing = null })
+    }
+    streakTaskId?.let { id ->
+        StreakScreen(tasks, id, shuffle, onClose = { streakTaskId = null })
     }
     if (showSettings) {
         SettingsDialog(nickname, shuffle, summary,
@@ -162,12 +176,13 @@ private fun GuguApp() {
 }
 
 @Composable
-private fun HeroCard(summary: DaySummary, nickname: String, now: LocalDateTime, shuffle: Int, onShuffle: () -> Unit) {
+private fun HeroCard(summary: DaySummary, nickname: String, now: LocalDateTime, shuffle: Int,
+                     onShuffle: () -> Unit, onOpenStreak: () -> Unit) {
     val context = LocalContext.current
     val mood = summary.mood
     val day = now.toLocalDate()
     val message = GuiltCopy.line(mood, summary.focus ?: summary.today.firstOrNull(), summary.streak, nickname,
-        missedLastTime = summary.focus?.missedLastTime(day) ?: false, seed = day.toString() + mood.key)
+        status = summary.focus?.streakStatus(day), seed = day.toString() + mood.key)
     val sticker = Stickers.pick(context, mood, Stickers.daySeed(day, shuffle))
 
     Column(
@@ -190,14 +205,16 @@ private fun HeroCard(summary: DaySummary, nickname: String, now: LocalDateTime, 
         Text(message, color = mood.foreground, fontSize = 19.sp, fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        Text("🔥 ${summary.streak} 天 · Bibu ${mood.label}", color = mood.foreground.copy(alpha = 0.85f),
-            fontWeight = FontWeight.SemiBold)
+        Text("🔥 ${summary.streak} 天 · Bibu ${mood.label}  ›", color = mood.foreground,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.background(Color.White.copy(alpha = 0.22f), CircleShape)
+                .clickable(onClick = onOpenStreak).padding(horizontal = 14.dp, vertical = 7.dp))
     }
 }
 
 /** The animated sticker if there is one, otherwise Bibu drawn for this mood. */
 @Composable
-private fun MoodPicture(mood: Mood, stickerPath: String?, modifier: Modifier) {
+internal fun MoodPicture(mood: Mood, stickerPath: String?, modifier: Modifier) {
     if (stickerPath != null) {
         AnimatedSticker(stickerPath, modifier)
     } else {
@@ -224,7 +241,8 @@ private fun AnimatedSticker(path: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TaskRow(task: HabitTask, now: LocalDateTime, isToday: Boolean, onToggle: () -> Unit, onClick: () -> Unit) {
+private fun TaskRow(task: HabitTask, now: LocalDateTime, isToday: Boolean, onToggle: () -> Unit, onClick: () -> Unit,
+                    onStreak: () -> Unit) {
     val done = task.isDone(now.toLocalDate())
     val mood = task.mood(now)
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(20.dp),
@@ -245,9 +263,11 @@ private fun TaskRow(task: HabitTask, now: LocalDateTime, isToday: Boolean, onTog
                     }
                 }
             }
-            Text("🔥 ${task.streak(now.toLocalDate())}", color = Color(0xFFF2903F))
+            Text("🔥 ${task.streak(now.toLocalDate())}", color = Color(0xFFF2903F),
+                modifier = Modifier.background(Color(0x1FF2903F), CircleShape).clickable(onClick = onStreak)
+                    .padding(horizontal = 8.dp, vertical = 4.dp))
             if (isToday) {
-                Checkbox(checked = done, onCheckedChange = { onToggle() })
+                CircleCheck(done, onToggle)
             }
         }
     }
@@ -319,8 +339,8 @@ private fun SettingsDialog(nickname: String, shuffle: Int, summary: DaySummary, 
                     if (task != null) Reminders.notify(context, task, Mood.PANIC, test = true)
                     sent = true
                 }) { Text(if (sent) "已发送，下拉通知栏看看" else "发一条测试通知") }
-                Text("六种状态", fontWeight = FontWeight.SemiBold)
-                LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(240.dp),
+                Text("七种状态", fontWeight = FontWeight.SemiBold)
+                LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(330.dp), // 3 rows: all seven moods
                     verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(Mood.entries.size) { i ->
                         val mood = Mood.entries[i]
@@ -336,4 +356,38 @@ private fun SettingsDialog(nickname: String, shuffle: Int, summary: DaySummary, 
         },
         confirmButton = { TextButton(onClick = { onSave(name.trim()) }) { Text("完成") } },
     )
+}
+
+/** iOS system blue / green, so both apps share one accent and one "done" colour. */
+internal val AccentBlue = Color(0xFF007AFF)
+/** iOS grouped background: neutral grey page, white cards. */
+internal val PageGrey = Color(0xFFF2F2F7)
+
+/**
+ * Neutral colours like the iOS app. Material's defaults tint every surface (page, dialogs,
+ * sheets) with the primary colour, which gave Android a lavender cast.
+ */
+internal val IosLikeColors = lightColorScheme(
+    primary = AccentBlue, onPrimary = Color.White, secondary = AccentBlue, onSecondary = Color.White,
+    primaryContainer = Color(0xFFE5F0FF), onPrimaryContainer = AccentBlue,
+    background = PageGrey, onBackground = Color.Black,
+    surface = PageGrey, onSurface = Color.Black, surfaceTint = Color.Transparent,
+    surfaceVariant = Color(0xFFE5E5EA), onSurfaceVariant = Color(0xFF8A8A8E),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White, surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White,
+    outline = Color(0xFFC7C7CC), outlineVariant = Color(0xFFE5E5EA),
+)
+private val DoneGreen = Color(0xFF34C759)
+
+/** Round check like the iOS app: grey ring when open, solid green with a tick when done. */
+@Composable
+private fun CircleCheck(done: Boolean, onToggle: () -> Unit) {
+    Box(
+        Modifier.padding(start = 8.dp).size(28.dp).clip(CircleShape)
+            .then(if (done) Modifier.background(DoneGreen) else Modifier.border(2.dp, Color(0xFFC7C7CC), CircleShape))
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (done) Icon(Icons.Default.Check, contentDescription = "已完成", tint = Color.White, modifier = Modifier.size(18.dp))
+    }
 }

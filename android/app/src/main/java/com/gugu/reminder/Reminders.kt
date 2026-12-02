@@ -100,8 +100,11 @@ object Reminders {
         val today = LocalDate.now()
         val streak = task.streak(today)
         val seed = if (test) System.nanoTime().toString() else "${task.id}$today${mood.key}"
-        val text = GuiltCopy.line(mood, task, streak, repo.nickname, seed = seed)
-        val sticker: android.graphics.Bitmap? = Avatar.bitmap(context, mood, seed, 512)
+        // After a skipped day, the first reminder talks about the skip (and whether it can be made up).
+        val status = task.streakStatus(today)
+        val voice = if (mood == Mood.NUDGE && status.hasMissed) Mood.BAILED else mood
+        val text = GuiltCopy.line(voice, task, streak, repo.nickname, status = status, seed = seed)
+        val sticker: android.graphics.Bitmap? = Avatar.bitmap(context, voice, seed, 512)
 
         val open = PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),

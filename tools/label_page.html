@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>表情包分类</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fff; --ink: #24212b; --muted: #77707f; --line: #e8e2d8;
+    --happy: #3dbe84; --chill: #4fa3e3; --nudge: #f4c542; --worried: #f2903f; --panic: #e5534b; --meltdown: #7a4bd3; --skip: #9a96a0; --bailed: #6e6a78;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #1b1a1f; --card: #26242c; --ink: #f1eef6; --muted: #a39cab; --line: #36333d; }
+  }
+  :root[data-theme="dark"] { --bg: #1b1a1f; --card: #26242c; --ink: #f1eef6; --muted: #a39cab; --line: #36333d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, "PingFang SC", "Noto Sans SC", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  .progress-text { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; margin: 10px 0 18px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--happy); width: 0; transition: width .2s; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 18px; text-align: center; }
+  .stage { height: 260px; display: flex; align-items: center; justify-content: center; }
+  .stage img { max-height: 100%; max-width: 100%; }
+  .title { color: var(--muted); font-size: 14px; min-height: 21px; margin-top: 8px; }
+  .current { font-size: 13px; margin-top: 4px; min-height: 20px; }
+  .current b { color: var(--ink); }
+  .moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .moods button { border: 0; border-radius: 16px; padding: 12px 8px; cursor: pointer; color: #fff; text-align: center;
+    font: inherit; transition: transform .08s, box-shadow .08s; }
+  .moods button:active { transform: scale(.97); }
+  .moods button.selected { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--ink); }
+  .moods button .name { display: block; font-weight: 700; font-size: 16px; }
+  .moods button .hint { display: block; font-size: 12px; opacity: .85; }
+  .moods button .key { font-size: 11px; opacity: .7; }
+  .moods .nudge { color: #3b2f05; }
+  .moods .skip { grid-column: 1 / -1; }
+  .nav { display: flex; justify-content: space-between; margin-top: 14px; }
+  .nav button { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 12px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  .nav button:disabled { opacity: .35; cursor: default; }
+  .counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; justify-content: center; }
+  .counts span { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  .counts i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .done { padding: 40px 10px; }
+  .done h2 { margin: 0 0 8px; }
+  .help { color: var(--muted); font-size: 13px; text-align: center; margin-top: 16px; }
+  .error { color: var(--panic); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>表情包分类</h1>
+    <span class="progress-text" id="progress">载入中…</span>
+  </header>
+  <div class="bar"><div id="bar"></div></div>
+
+  <section class="card" id="card">
+    <div class="stage"><img id="img" alt=""></div>
+    <div class="title" id="title"></div>
+    <div class="current" id="current"></div>
+    <div class="moods" id="moods"></div>
+    <div class="nav">
+      <button id="prev">← 上一张</button>
+      <button id="next">跳过 →</button>
+    </div>
+  </section>
+
+  <div class="counts" id="counts"></div>
+  <p class="help">键盘：1–6 选情绪，0 = 不要，← → 翻页。点了就自动保存，可以随时关掉，下次接着来。</p>
+</main>
+
+<script>
+const MOODS = [
+  { key: "happy",    name: "满意",   hint: "做完了" },
+  { key: "chill",    name: "等着",   hint: "还没到点" },
+  { key: "nudge",    name: "盯着你", hint: "刚到点" },
+  { key: "worried",  name: "担心",   hint: "拖了 1 小时" },
+  { key: "panic",    name: "慌了",   hint: "拖了 3 小时" },
+  { key: "meltdown", name: "崩溃",   hint: "快半夜还没做" },
+  { key: "skip",     name: "不要",   hint: "不放进 app" },
+];
+let CHOICES = MOODS, NAME = {};
+let items = [], labels = {}, i = 0;
+
+const $ = id => document.getElementById(id);
+const keyFor = (c, n) => (c.key === "skip" || c.key === "no") ? 0 : n + 1;
+
+function buildButtons() {
+  NAME = Object.fromEntries(CHOICES.map(m => [m.key, m.name]));
+  $("moods").innerHTML = "";
+  CHOICES.forEach((m, n) => {
+    const b = document.createElement("button");
+    b.className = m.color || m.key;
+    if (CHOICES.length === 2) b.style.gridColumn = "auto / span " + (n === 0 ? 2 : 1);
+    b.style.background = `var(--${m.color || m.key})`;
+    b.dataset.mood = m.key;
+    b.innerHTML = `<span class="name">${m.name} <span class="key">${keyFor(m, n)}</span></span><span class="hint">${m.hint}</span>`;
+    b.onclick = () => label(m.key);
+    $("moods").appendChild(b);
+  });
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/items");
+    const data = await r.json();
+    items = data.items; labels = data.labels;
+    if (data.choices) {
+      CHOICES = data.choices;
+      document.querySelector("h1").textContent = "挑「鸽了」的表情包";
+      document.querySelector(".help").textContent =
+        "键盘：1 = 放进，0 = 不放，← → 翻页。越难过的排在越前面，挑够了随时可以停，没看到的就当不放。";
+    }
+    buildButtons();
+    const firstOpen = items.findIndex(it => !labels[it.file]);
+    i = firstOpen === -1 ? 0 : firstOpen;
+    render();
+  } catch (e) {
+    $("progress").innerHTML = '<span class="error">连不上本地服务，请确认 label_server.py 在运行</span>';
+  }
+}
+
+function render() {
+  const done = items.filter(it => labels[it.file]).length;
+  $("progress").textContent = `${done} / ${items.length}`;
+  $("bar").style.width = items.length ? `${done / items.length * 100}%` : "0";
+
+  const it = items[i];
+  if (!it) return;
+  $("img").src = "/img/" + encodeURIComponent(it.file);
+  $("img").alt = it.title;
+  $("title").textContent = it.title.replace(/\s*(Sticker|GIF)\s+by\s+.*$/i, "") || "（没有标题）";
+  const cur = labels[it.file];
+  $("current").innerHTML = cur ? `已选：<b>${NAME[cur]}</b>` : "";
+  document.querySelectorAll(".moods button").forEach(b => b.classList.toggle("selected", b.dataset.mood === cur));
+  $("prev").disabled = i === 0;
+  $("next").textContent = i === items.length - 1 ? "最后一张" : "跳过 →";
+  $("next").disabled = i === items.length - 1;
+
+  const counts = {};
+  Object.values(labels).forEach(m => counts[m] = (counts[m] || 0) + 1);
+  $("counts").innerHTML = CHOICES.map(m =>
+    `<span><i style="background:var(--${m.color || m.key})"></i>${m.name} ${counts[m.key] || 0}</span>`).join("");
+
+  // Preload the next image so clicking through feels instant.
+  if (items[i + 1]) new Image().src = "/img/" + encodeURIComponent(items[i + 1].file);
+}
+
+async function label(mood) {
+  const it = items[i];
+  if (!it) return;
+  labels[it.file] = mood;
+  render();
+  fetch("/api/label", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file: it.file, mood }) })
+    .catch(() => { $("progress").innerHTML = '<span class="error">保存失败，服务停了吗？</span>'; });
+  // Move on to the next sticker that still needs a label.
+  const nextOpen = items.findIndex((x, n) => n > i && !labels[x.file]);
+  if (nextOpen !== -1) i = nextOpen;
+  else if (i < items.length - 1) i++;
+  else return showDone();
+  setTimeout(render, 120);
+}
+
+function showDone() {
+  const left = items.filter(it => !labels[it.file]).length;
+  if (left) { i = items.findIndex(it => !labels[it.file]); return render(); }
+  $("card").innerHTML = `<div class="done"><h2>全部分完了 🎉</h2><p class="title">回到聊天里告诉我一声，我把结果合并进 app。</p></div>`;
+}
+
+$("prev").onclick = () => { if (i > 0) { i--; render(); } };
+$("next").onclick = () => { if (i < items.length - 1) { i++; render(); } };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  const byKey = CHOICES.find((c, n) => String(keyFor(c, n)) === e.key);
+  if (byKey) label(byKey.key);
+  else if (e.key === "ArrowLeft") $("prev").click();
+  else if (e.key === "ArrowRight") $("next").click();
+});
+
+load();
+</script>
+</body>
+</html>
